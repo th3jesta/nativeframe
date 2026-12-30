@@ -24,6 +24,8 @@ struct vp_vo {
     int  (*fn_set_output_port)(void *, unsigned, unsigned);
     void (*fn_close)(void *);
     int  (*fn_write_picture)(void *, uint32_t, uint32_t, int64_t, uint32_t, uint32_t);
+    int  (*fn_get_displaying)(void *);
+    int  (*fn_get_displayed)(void *);
 };
 
 static void *sym_req(void *so, const char *name) {
@@ -59,6 +61,8 @@ vp_vo_t *vp_vo_open(unsigned source_port, unsigned fps, unsigned width, unsigned
     int (*fn_set_fps)(void *, unsigned, unsigned)           = (int (*)(void *, unsigned, unsigned))sym_req(v->lxv_so, "lxvo_set_framerate");
     int (*fn_get_fd)(void *)                                = (int (*)(void *))sym_req(v->lxv_so, "lxvo_get_device_filedescriptor");
     v->fn_write_picture                                     = (int (*)(void *, uint32_t, uint32_t, int64_t, uint32_t, uint32_t))sym_req(v->lxv_so, "lxvo_write_picture");
+    v->fn_get_displaying = (int (*)(void *))dlsym(v->lxv_so, "lxvo_get_displaying_queue_size");
+    v->fn_get_displayed = (int (*)(void *))dlsym(v->lxv_so, "lxvo_get_displayed_queue_size");
 
     if (!fn_init_sys || !fn_de_open || !v->fn_de_close || !fn_open || !v->fn_close ||
         !fn_set_deid || !v->fn_set_output_port || !fn_set_freerun || !fn_set_subsample ||
@@ -125,4 +129,11 @@ void vp_vo_close(vp_vo_t *v) {
     if (v->lxv_so) dlclose(v->lxv_so);
     if (v->kad_so) dlclose(v->kad_so);
     free(v);
+}
+
+int vp_vo_queue_sizes(vp_vo_t *v, int *displaying, int *displayed) {
+    if (!v || !v->handle) return -1;
+    if (displaying) *displaying = v->fn_get_displaying ? v->fn_get_displaying(v->handle) : -99;
+    if (displayed) *displayed = v->fn_get_displayed ? v->fn_get_displayed(v->handle) : -99;
+    return 0;
 }

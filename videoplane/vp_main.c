@@ -118,6 +118,39 @@ static void shuffle_order(size_t *ord, size_t n, bool do_shuffle) {
     }
 }
 
+
+/* Bake EXIF orientation into pixels once so crossfade sampling stays axis-aligned. */
+static void rotate_decoded_upright(vp_decoded_t *img) {
+    int o = img->exif_orient;
+    if (o <= 1 || o > 8 || !img->rgba) return;
+    int w = img->w, h = img->h;
+    int dw = (o >= 5) ? h : w;
+    int dh = (o >= 5) ? w : h;
+    uint8_t *dst = (uint8_t *)malloc((size_t)dw * (size_t)dh * 4);
+    if (!dst) return;
+    for (int y = 0; y < h; y++) {
+        const uint8_t *src = img->rgba + (size_t)y * (size_t)w * 4;
+        for (int x = 0; x < w; x++) {
+            int dx = x, dy = y;
+            switch (o) {
+                case 2: dx = w - 1 - x; dy = y; break;
+                case 3: dx = w - 1 - x; dy = h - 1 - y; break;
+                case 4: dx = x; dy = h - 1 - y; break;
+                case 5: dx = y; dy = x; break;
+                case 6: dx = h - 1 - y; dy = x; break;
+                case 7: dx = h - 1 - y; dy = w - 1 - x; break;
+                case 8: dx = y; dy = w - 1 - x; break;
+            }
+            memcpy(dst + ((size_t)dy * (size_t)dw + (size_t)dx) * 4, src + (size_t)x * 4, 4);
+        }
+    }
+    free(img->rgba);
+    img->rgba = dst;
+    img->w = dw;
+    img->h = dh;
+    img->exif_orient = 1;
+}
+
 static void set_photo_meta(active_photo_t *p, GLuint tex, int w, int h, int orient) {
     p->tex = tex;
     p->w = w;
@@ -226,6 +259,7 @@ int main(void) {
     /* Upload first texture */
     active_photo_t cur = {0}, nxt = {0};
     GLuint t0 = vp_gpu_tex_alloc(first_img.w, first_img.h);
+    rotate_decoded_upright(&first_img);
     vp_gpu_tex_upload_rows(t0, first_img.w, 0, first_img.h, first_img.rgba);
     vp_gpu_finish();
     set_photo_meta(&cur, t0, first_img.w, first_img.h, first_img.exif_orient);
@@ -306,6 +340,7 @@ int main(void) {
             int st = vp_prefetcher_poll(pf, &up_buf);
             if (st == 1) {
                 prefetch_in_flight = false;
+                rotate_decoded_upright(&up_buf);
                 GLuint nt = vp_gpu_tex_alloc(up_buf.w, up_buf.h);
                 set_photo_meta(&nxt, nt, up_buf.w, up_buf.h, up_buf.exif_orient);
                 up_y = 0;
@@ -355,6 +390,23 @@ int main(void) {
                     vp_prefetcher_request(pf, mf.items[idx].url, mf.items[idx].orientation);
                     prefetch_in_flight = true;
                 }
+            }
+        }
+
+        /* VO can queue more frames than the 5-slot ring. Reusing a slot VO still
+         * holds lets a later frame overwrite a buffer not yet scanned out, which
+         * shows up as the previous photo flashing back during a crossfade.
+         * Wait until the displaying queue is shallow enough that this slot is free. */
+        {
+            int waits = 0;
+            for (;;) {
+                int qing = 0, qed = 0;
+                if (vp_vo_queue_sizes(vo, &qing, &qed) != 0) break;
+                if (qing < 0) break;
+                if (qing <= nslots - 2) break;
+                if (++waits > 40) break;
+                struct timespec ts = { 0, 1000000L };
+                nanosleep(&ts, NULL);
             }
         }
 

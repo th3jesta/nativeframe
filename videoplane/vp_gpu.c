@@ -485,18 +485,25 @@ void vp_gpu_render_crossfade(vp_gpu_t *g, int slot, GLuint texA, const vp_uv_xfo
 
     glBindFramebuffer(GL_FRAMEBUFFER, g->slots[slot].uv.fbo);
     glViewport(0, 0, VP_OUT_W / 4, VP_OUT_H / 2);
-    glUseProgram(g->prog_uv2);
-    glUniform1i(g->uUV2_texA, 0);
-    glUniform1i(g->uUV2_texB, 1);
-    glUniform2fv(g->uUV2_origA, 1, xfA->orig);
-    glUniform2fv(g->uUV2_axXA, 1, xfA->axis_x);
-    glUniform2fv(g->uUV2_axYA, 1, xfA->axis_y);
-    glUniform2fv(g->uUV2_origB, 1, xfB->orig);
-    glUniform2fv(g->uUV2_axXB, 1, xfB->axis_x);
-    glUniform2fv(g->uUV2_axYB, 1, xfB->axis_y);
-    glUniform1f(g->uUV2_mix, mix_alpha);
-    glUniform2f(g->uUV2_invOut, 1.0f / VP_OUT_W, 1.0f / VP_OUT_H);
+    glUseProgram(g->prog_uv1);
+    glUniform1i(g->uUV1_tex, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texA);
+    glUniform2fv(g->uUV1_orig, 1, xfA->orig);
+    glUniform2fv(g->uUV1_axX, 1, xfA->axis_x);
+    glUniform2fv(g->uUV1_axY, 1, xfA->axis_y);
+    glUniform2f(g->uUV1_invOut, 1.0f / VP_OUT_W, 1.0f / VP_OUT_H);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    glEnable(GL_BLEND);
+    glBlendColor(0.f, 0.f, 0.f, mix_alpha);
+    glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
+    glBindTexture(GL_TEXTURE_2D, texB);
+    glUniform2fv(g->uUV1_orig, 1, xfB->orig);
+    glUniform2fv(g->uUV1_axX, 1, xfB->axis_x);
+    glUniform2fv(g->uUV1_axY, 1, xfB->axis_y);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
 
     glFinish();
 }
