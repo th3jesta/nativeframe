@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NativeFrame Screen Saver</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent; overflow: hidden; cursor: none;
+  }
+  #photo-video {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    background: transparent;
+  }
+</style>
+</head>
+<body>
+  <video id="photo-video" autoplay muted>
+    <source src="photo://" type="service/webos-photo">
+  </video>
+  <script src="scaling.js"></script>
+  <script src="screensaver.js"></script>
+</body>
+</html>

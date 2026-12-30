@@ -1,0 +1,12 @@
+{
+  "manifestUrl": "http://192.168.1.10:8080/manifests/all.json",
+  "intervalSec": 20,
+  "shuffle": true,
+  "transitionType": "fadeInOut",
+  "transitionMs": 500,
+  "preloadLeadMs": 4500,
+  "panelOffAfterMin": 120,
+  "autoExifRotation": true,
+  "scaleMode": "fill",
+  "portraitScaleMode": "fit"
+}

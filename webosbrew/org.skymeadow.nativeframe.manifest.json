@@ -1,0 +1,14 @@
+{
+  "id": "org.skymeadow.nativeframe",
+  "version": "0.3.0",
+  "type": "web",
+  "title": "NativeFrame",
+  "appDescription": "Native 4K (3840x2160) still-photo slideshow & screensaver using LG's hardware photorenderer pipeline",
+  "iconUri": "https://raw.githubusercontent.com/OWNER/nativeframe/main/app/largeIcon.png",
+  "sourceUrl": "https://github.com/OWNER/nativeframe",
+  "rootRequired": true,
+  "ipkUrl": "https://github.com/OWNER/nativeframe/releases/download/v0.3.0/org.skymeadow.nativeframe_0.3.0_all.ipk",
+  "ipkHash": {
+    "sha256": "22ee29b4e9946d28f4869fb53a1570903c90d73a1fbbc374ddc9a069c2b4ecc6"
+  }
+}

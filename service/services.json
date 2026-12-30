@@ -1,0 +1,10 @@
+{
+  "id": "org.skymeadow.nativeframe.service",
+  "description": "NativeFrame native 4K photorenderer bridge",
+  "services": [
+    {
+      "name": "org.skymeadow.nativeframe.service",
+      "description": "NativeFrame native 4K photorenderer bridge"
+    }
+  ]
+}

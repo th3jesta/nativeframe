@@ -1,0 +1,17 @@
+{
+  "id": "org.skymeadow.nativeframe",
+  "version": "0.3.0",
+  "vendor": "Sky Meadow Software",
+  "type": "web",
+  "main": "index.html",
+  "title": "NativeFrame",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#000000",
+  "iconColor": "#111111",
+  "noSplashOnLaunch": true,
+  "resolution": "1920x1080",
+  "requiredPermissions": [
+    "time.query"
+  ]
+}

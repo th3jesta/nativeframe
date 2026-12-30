@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>NativeFrame</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <video id="photo-player" preload="auto">
+    <source src="photo://" type="service/webos-photo">
+  </video>
+  <div id="overlay">
+    <div class="bar">
+      <div class="title">NativeFrame · Native 4K</div>
+      <div class="meta" id="meta-text">Initializing…</div>
+    </div>
+    <div class="bar">
+      <div class="hints">◀/▶ Prev/Next · OK Pause/Resume · ▲/▼ Interval · Green Shuffle · Back Exit</div>
+      <div class="meta" id="config-text"></div>
+    </div>
+  </div>
+  <div id="status-toast"></div>
+  <script src="scaling.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
