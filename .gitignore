@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 *.ipk
+videoplane/*.o
+videoplane/nativeframe-vp
+app/screensaver/nativeframe-vp
+app/screensaver/libturbojpeg.so.0
