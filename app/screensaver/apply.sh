@@ -182,7 +182,7 @@ do_revert() {
       sam_reports "$APP_ID" "\"type\": *\"$stock_type\"" || true
     fi
     if [ -d "$VA_DIR" ]; then
-      request_reload "$VA_ID"
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
     fi
   fi
   echo "[+] NativeFrame screensaver reverted to stock" >&2
@@ -217,9 +217,9 @@ apply_videoplane() {
     cp -f "$SCRIPT_DIR/nativeframe-vp" "$SCRIPT_DIR/libturbojpeg.so.0" "$SCRIPT_DIR/config.json" "$VA_STAGE/"
     chmod +x "$VA_STAGE/nativeframe-vp"
     sed 's/"com.webos.app.screensaver"/"com.webos.app.videoads"/' "$SCRIPT_DIR/appinfo-vp.json" > "$VA_STAGE/appinfo.json"
-    mount --bind "$VA_STAGE" "$VA_DIR"
+    # Leave LG videoads unmounted. It is the ad-insertion container, not the idle screensaver.
     if systemctl is-active -q sam.service 2>/dev/null; then
-      request_reload "$VA_ID"
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
     fi
   fi
   echo "[+] NativeFrame screensaver applied (renderer: videoplane)" >&2
@@ -247,9 +247,9 @@ apply_photorenderer() {
     mkdir -p "$VA_STAGE"
     cp -f "$SCRIPT_DIR/screensaver.html" "$SCRIPT_DIR/scaling.js" "$SCRIPT_DIR/screensaver.js" "$SCRIPT_DIR/config.json" "$VA_STAGE/"
     sed 's/"com.webos.app.screensaver"/"com.webos.app.videoads"/' "$SCRIPT_DIR/appinfo.json" > "$VA_STAGE/appinfo.json"
-    mount --bind "$VA_STAGE" "$VA_DIR"
+    # Leave LG videoads unmounted. It is the ad-insertion container, not the idle screensaver.
     if systemctl is-active -q sam.service 2>/dev/null; then
-      request_reload "$VA_ID"
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
     fi
   fi
   echo "[+] NativeFrame screensaver applied (renderer: photorenderer)" >&2

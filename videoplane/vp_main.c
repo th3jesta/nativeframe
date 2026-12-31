@@ -16,6 +16,7 @@
 #include "vp_gpu.h"
 #include "vp_vo.h"
 #include "vp_media.h"
+#include <GLES2/gl2.h>
 
 #define SLICE_ROWS 256
 
@@ -261,6 +262,9 @@ int main(void) {
     GLuint t0 = vp_gpu_tex_alloc(first_img.w, first_img.h);
     rotate_decoded_upright(&first_img);
     vp_gpu_tex_upload_rows(t0, first_img.w, 0, first_img.h, first_img.rgba);
+    glBindTexture(GL_TEXTURE_2D, t0);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     vp_gpu_finish();
     set_photo_meta(&cur, t0, first_img.w, first_img.h, first_img.exif_orient);
     vp_decoded_free(&first_img);
@@ -368,6 +372,11 @@ int main(void) {
                 vp_decoded_free(&up_buf);
                 uploading = false;
                 next_ready = true;
+                /* Mipmaps make the dual-texture crossfade sample a level near 1:1,
+                 * which brought fade frames from ~28 ms down to one 60 Hz frame. */
+                glBindTexture(GL_TEXTURE_2D, nxt.tex);
+                glGenerateMipmap(GL_TEXTURE_2D);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
             }
         }
 
