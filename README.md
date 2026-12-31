@@ -232,3 +232,27 @@ When updating a working NativeFrame screensaver:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Video-Plane Ken Burns Renderer (`0.4.0-dev`, webOS 26 / C4, Opt-In)
+
+NativeFrame `0.4.0-dev` adds an opt-in native 3840×2160 YUV420 video-plane renderer (`videoplane/`) for smooth 60 fps Ken Burns pan/zoom and crossfades on rooted LG webOS 26 TVs (tested on LG OLED65C4).
+
+Enable it in `/var/lib/webosbrew/nativeframe/config.json` and re-run `apply.sh apply`:
+
+```json
+{
+  "renderer": "videoplane",
+  "kenBurns": {
+    "enabled": true,
+    "fps": 60,
+    "zoomMin": 1.0,
+    "zoomMax": 1.12,
+    "portraitZoomMax": 1.05,
+    "crossfadeMs": 1200
+  }
+}
+```
+
+- Default remains `"renderer": "photorenderer"` (web screensaver), and `apply.sh` automatically falls back to `photorenderer` on TVs without `/dev/vo` or `/dev/hma`.
+- Honors all 8 EXIF orientations on the GPU, keeps fit-with-bars on portraits, dismisses on any key, never calls `keepAwake`, and enforces `panelOffAfterMin`.
+- Build from source with the `arm-webos-linux-gnueabi` cross-toolchain: `./videoplane/build.sh`.

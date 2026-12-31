@@ -1,5 +1,6 @@
 #!/bin/sh
 # NativeFrame screensaver hook (webOS 6 & webOS 25/26)
+# Supports renderer: "photorenderer" (default web) and "videoplane" (native 4K Ken Burns on webOS 26)
 # Usage: apply.sh [apply|revert]
 set -u
 
@@ -9,8 +10,14 @@ APP_DIR="/usr/palm/applications/$APP_ID"
 VA_ID="com.webos.app.videoads"
 VA_DIR="/usr/palm/applications/$VA_ID"
 VA_STAGE="/tmp/nativeframe-videoads"
+VP_STAGE="/tmp/nativeframe-vp-screensaver"
 PERSIST_DIR="/var/lib/webosbrew/nativeframe"
 PERSIST_CFG="$PERSIST_DIR/config.json"
+LS2_DEV="/var/luna-service2-dev"
+VP_ROLE="$LS2_DEV/roles.d/nativeframe-vp.role.json"
+VP_VA_ROLE="$LS2_DEV/roles.d/nativeframe-vp-videoads.role.json"
+VP_PERM="$LS2_DEV/client-permissions.d/nativeframe-vp.perm.json"
+VP_MF="$LS2_DEV/manifests.d/com.webos.app.screensaver.vp.json"
 SAM="luna://com.webos.applicationManager"
 BLOCK_SCHEMA="/etc/palm/schemas/sam/applicationManager.blockSystemApp.schema"
 LOCK="/tmp/nativeframe-apply.lock"
@@ -84,6 +91,78 @@ sync_config() {
   fi
 }
 
+config_renderer() {
+  sed -n 's/.*"renderer" *: *"\([^"]*\)".*/\1/p' "$SCRIPT_DIR/config.json" 2>/dev/null | head -n 1
+}
+
+write_vp_role() {
+  exe="$1"
+  app="$2"
+  dst="$3"
+  cat > "$dst" <<ROLE
+{
+  "exeName": "$exe",
+  "type": "regular",
+  "trustLevel": "partner",
+  "allowedNames": [
+    "com.webos.rm.client.*",
+    "com.webos.media.client.*",
+    "com.webos.pipeline.*",
+    "com.webos.avconnector.*",
+    "$app",
+    "$app-*",
+    ""
+  ],
+  "permissions": [
+    {"service": "com.webos.rm.client.*",    "outbound": ["com.webos.media", "*"], "inbound": ["com.webos.media", "*"]},
+    {"service": "com.webos.media.client.*", "outbound": ["com.webos.media", "*"], "inbound": ["com.webos.media", "*"]},
+    {"service": "com.webos.pipeline.*",     "outbound": ["com.webos.pipelinectrl.*", "*"], "inbound": ["com.webos.pipelinectrl.*", "*"]},
+    {"service": "com.webos.avconnector.*",  "outbound": ["*"], "inbound": ["*"]},
+    {"service": "$app*",                    "outbound": ["*"], "inbound": ["*"]}
+  ]
+}
+ROLE
+}
+
+install_vp_ls2() {
+  [ -d "$LS2_DEV/roles.d" ] || return 0
+  mkdir -p "$LS2_DEV/roles.d" "$LS2_DEV/client-permissions.d" "$LS2_DEV/manifests.d"
+  write_vp_role "$APP_DIR/nativeframe-vp" "$APP_ID" "$VP_ROLE"
+  roles="\"$VP_ROLE\""
+  if [ -d "$VA_DIR" ]; then
+    write_vp_role "$VA_DIR/nativeframe-vp" "$VA_ID" "$VP_VA_ROLE"
+    roles="\"$VP_ROLE\", \"$VP_VA_ROLE\""
+  fi
+  cat > "$VP_PERM" <<'PERM'
+{
+  "com.webos.rm.client.*": ["all"],
+  "com.webos.media.client.*": ["all"],
+  "com.webos.pipeline.*": ["all"],
+  "com.webos.avconnector.*": ["all"],
+  "com.webos.app.screensaver": ["all"],
+  "com.webos.app.screensaver-*": ["all"],
+  "com.webos.app.videoads": ["all"],
+  "com.webos.app.videoads-*": ["all"]
+}
+PERM
+  cat > "$VP_MF" <<MF
+{
+  "id": "com.webos.app.screensaver.vp",
+  "version": "1.0.0",
+  "roleFiles": [$roles],
+  "clientPermissionFiles": ["$VP_PERM"]
+}
+MF
+  ls-control scan-services >/dev/null 2>&1 || true
+}
+
+remove_vp_ls2() {
+  if [ -f "$VP_MF" ] || [ -f "$VP_ROLE" ] || [ -f "$VP_VA_ROLE" ] || [ -f "$VP_PERM" ]; then
+    rm -f "$VP_MF" "$VP_ROLE" "$VP_VA_ROLE" "$VP_PERM"
+    ls-control scan-services >/dev/null 2>&1 || true
+  fi
+}
+
 do_revert() {
   sam_call closeByAppId "{\"id\":\"$APP_ID\"}" . || true
   sam_call closeByAppId "{\"id\":\"$VA_ID\"}" . || true
@@ -93,7 +172,8 @@ do_revert() {
   if findmnt "$VA_DIR" >/dev/null 2>&1; then
     umount -l "$VA_DIR" || true
   fi
-  rm -rf "$VA_STAGE"
+  rm -rf "$VA_STAGE" "$VP_STAGE"
+  remove_vp_ls2
   if systemctl is-active -q sam.service 2>/dev/null; then
     release_block "$APP_ID" 3 || true
     stock_type="$(sed -n 's/.*"type" *: *"\([^"]*\)".*/\1/p' "$APP_DIR/appinfo.json" 2>/dev/null | head -n 1)"
@@ -102,19 +182,52 @@ do_revert() {
       sam_reports "$APP_ID" "\"type\": *\"$stock_type\"" || true
     fi
     if [ -d "$VA_DIR" ]; then
-      request_reload "$VA_ID"
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
     fi
   fi
   echo "[+] NativeFrame screensaver reverted to stock" >&2
 }
 
-do_apply() {
-  sync_config
-  sam_call closeByAppId "{\"id\":\"$APP_ID\"}" . || true
+apply_videoplane() {
+  rm -rf "$VP_STAGE"
+  mkdir -p "$VP_STAGE"
+  cp -f "$SCRIPT_DIR/appinfo-vp.json" "$VP_STAGE/appinfo.json"
+  cp -f "$SCRIPT_DIR/nativeframe-vp" "$SCRIPT_DIR/libturbojpeg.so.0" "$SCRIPT_DIR/config.json" "$VP_STAGE/"
+  chmod +x "$VP_STAGE/nativeframe-vp"
+  mount --bind "$VP_STAGE" "$APP_DIR"
+  install_vp_ls2
 
-  if findmnt "$APP_DIR" >/dev/null 2>&1; then
-    umount -l "$APP_DIR" || true
+  if systemctl is-active -q sam.service 2>/dev/null; then
+    if ! sam_reread "$APP_ID" '"type": *"native"'; then
+      release_block "$APP_ID" 3 || true
+      umount -l "$APP_DIR" || true
+      rm -rf "$VP_STAGE"
+      remove_vp_ls2
+      echo "[-] SAM did not pick up NativeFrame videoplane screensaver; falling back to photorenderer" >&2
+      return 1
+    fi
   fi
+
+  if [ -d "$VA_DIR" ] && [ -f "$VA_DIR/appinfo.json" ]; then
+    if findmnt "$VA_DIR" >/dev/null 2>&1; then
+      umount -l "$VA_DIR" || true
+    fi
+    rm -rf "$VA_STAGE"
+    mkdir -p "$VA_STAGE"
+    cp -f "$SCRIPT_DIR/nativeframe-vp" "$SCRIPT_DIR/libturbojpeg.so.0" "$SCRIPT_DIR/config.json" "$VA_STAGE/"
+    chmod +x "$VA_STAGE/nativeframe-vp"
+    sed 's/"com.webos.app.screensaver"/"com.webos.app.videoads"/' "$SCRIPT_DIR/appinfo-vp.json" > "$VA_STAGE/appinfo.json"
+    # Leave LG videoads unmounted. It is the ad-insertion container, not the idle screensaver.
+    if systemctl is-active -q sam.service 2>/dev/null; then
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
+    fi
+  fi
+  echo "[+] NativeFrame screensaver applied (renderer: videoplane)" >&2
+  return 0
+}
+
+apply_photorenderer() {
+  remove_vp_ls2
   mount --bind "$SCRIPT_DIR" "$APP_DIR"
 
   if systemctl is-active -q sam.service 2>/dev/null; then
@@ -134,13 +247,30 @@ do_apply() {
     mkdir -p "$VA_STAGE"
     cp -f "$SCRIPT_DIR/screensaver.html" "$SCRIPT_DIR/scaling.js" "$SCRIPT_DIR/screensaver.js" "$SCRIPT_DIR/config.json" "$VA_STAGE/"
     sed 's/"com.webos.app.screensaver"/"com.webos.app.videoads"/' "$SCRIPT_DIR/appinfo.json" > "$VA_STAGE/appinfo.json"
-    mount --bind "$VA_STAGE" "$VA_DIR"
+    # Leave LG videoads unmounted. It is the ad-insertion container, not the idle screensaver.
     if systemctl is-active -q sam.service 2>/dev/null; then
-      request_reload "$VA_ID"
+      : # do not fake-install videoads; dummy ipk logs IPK Extraction Failure
     fi
   fi
+  echo "[+] NativeFrame screensaver applied (renderer: photorenderer)" >&2
+}
 
-  echo "[+] NativeFrame screensaver applied" >&2
+do_apply() {
+  sync_config
+  sam_call closeByAppId "{\"id\":\"$APP_ID\"}" . || true
+  sam_call closeByAppId "{\"id\":\"$VA_ID\"}" . || true
+
+  if findmnt "$APP_DIR" >/dev/null 2>&1; then
+    umount -l "$APP_DIR" || true
+  fi
+
+  renderer="$(config_renderer)"
+  if [ "$renderer" = "videoplane" ] && [ -x "$SCRIPT_DIR/nativeframe-vp" ] && [ -f "$SCRIPT_DIR/appinfo-vp.json" ] && [ -e /dev/vo ] && [ -e /dev/hma ]; then
+    if apply_videoplane; then
+      return 0
+    fi
+  fi
+  apply_photorenderer
 }
 
 mkdir "$LOCK" 2>/dev/null || { echo "[-] Already running" >&2; exit 1; }

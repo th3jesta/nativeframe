@@ -1,9 +1,9 @@
 {
   "name": "nativeframe",
-  "version": "0.3.0",
-  "description": "Native 4K photo slideshow & screensaver for rooted LG webOS TVs using com.webos.service.photorenderer",
+  "version": "0.4.0-dev",
+  "description": "Native 4K photo slideshow & screensaver for rooted LG webOS TVs (photorenderer + video-plane Ken Burns)",
   "license": "MIT",
   "scripts": {
-    "package": "python3 scripts/pack-ipk.py app service ../org.skymeadow.nativeframe_0.3.0_all.ipk"
+    "package": "python3 scripts/pack-ipk.py app service ../org.skymeadow.nativeframe_0.4.0-dev_all.ipk"
   }
 }

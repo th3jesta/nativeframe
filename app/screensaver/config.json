@@ -1,5 +1,6 @@
 {
   "manifestUrl": "http://192.168.1.10:8080/manifests/all.json",
+  "renderer": "photorenderer",
   "intervalSec": 20,
   "shuffle": true,
   "transitionType": "fadeInOut",
@@ -8,5 +9,13 @@
   "panelOffAfterMin": 120,
   "autoExifRotation": true,
   "scaleMode": "fill",
-  "portraitScaleMode": "fit"
+  "portraitScaleMode": "fit",
+  "kenBurns": {
+    "enabled": true,
+    "fps": 60,
+    "zoomMin": 1,
+    "zoomMax": 1.12,
+    "portraitZoomMax": 1.05,
+    "crossfadeMs": 1200
+  }
 }

@@ -1,0 +1,19 @@
+{
+  "id": "com.webos.app.screensaver",
+  "version": "3.0.2",
+  "vendor": "LG Electronics, Inc.",
+  "type": "native",
+  "main": "nativeframe-vp",
+  "title": "Screen Saver",
+  "icon": "",
+  "visible": false,
+  "transparent": true,
+  "resolution": "1920x1080",
+  "bgColor": "#000000",
+  "supportRollingScreenMode": true,
+  "defaultWindowType": "screenSaver",
+  "noSplashOnLaunch": true,
+  "requiredPermissions": [
+    "all"
+  ]
+}
